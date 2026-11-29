@@ -1797,7 +1797,8 @@ function buildProposalHTML(state, selectedOption, mode, extras) {
   extras = extras || {};
   const usingFinancing   = extras.usingFinancing   || false;
   const financingPct     = extras.financingPct     || 100;
-  const depositOption    = extras.depositOption    || null;
+  const showDeposit      = extras.showDeposit !== undefined ? extras.showDeposit : !!extras.depositOption;
+  const depositOption    = showDeposit ? (extras.depositOption || null) : null;
   const customDepositText = extras.customDepositText || "";
   const safe = {
     ...state,
@@ -2086,7 +2087,7 @@ function buildProposalHTML(state, selectedOption, mode, extras) {
     body += `</div>`;
   }
 
-  if (mode === "pdf") {
+  if (mode === "pdf" || mode === "preview") {
     const chosenTotal = selectedOption === "standard" ? standard : priority;
     const finAmt   = chosenTotal * financingPct / 100;
     const oopAmt   = chosenTotal * (100 - financingPct) / 100;
@@ -2096,63 +2097,67 @@ function buildProposalHTML(state, selectedOption, mode, extras) {
       ? (monthlyPaymentNum ? monthlyPaymentNum + stdFinAdd : null)
       : monthlyPaymentNum;
 
-    // Payment & Financing Terms — always show
-    body += `<div class='sec'><div class='lbl'>Payment &amp; Financing Terms</div>`;
-    body += `<div style='background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:8px;padding:14px 16px;font-size:11px;color:#0f172a;line-height:1.9'>`;
+    // Payment & Financing Terms — show in preview when financing or deposit is active, and always in pdf
+    if (mode === "pdf" || usingFinancing || (showDeposit && depositOption)) {
+      body += `<div class='sec'><div class='lbl'>Payment &amp; Financing Terms</div>`;
+      body += `<div style='background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:8px;padding:14px 16px;font-size:11px;color:#0f172a;line-height:1.9'>`;
 
-    // Agreed total line
-    body += `<div style='display:flex;justify-content:space-between;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid #e2e8f0'>`;
-    body += `<span style='font-weight:700'>Total Contract Price</span>`;
-    body += `<span style='font-weight:800;font-size:13px'>${fmt(chosenTotal)}</span>`;
-    body += `</div>`;
-
-    if (usingFinancing) {
-      // Financing statement
-      body += `<div style='background:#f0f9ff;border:1.5px solid #bae6fd;border-radius:8px;padding:12px 14px;margin-bottom:10px'>`;
-      body += `<div style='font-size:9.5px;font-weight:800;color:#0369a1;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px'>Aqua Financing Agreement</div>`;
-      body += `<p style='margin:0 0 8px'>The client agrees to finance <strong>${financingPct}%</strong> of the total contract price through <strong>Aqua Financing</strong>, in the amount of <strong>${fmt(finAmt)}</strong>.</p>`;
-      if (financingPct < 100) {
-        body += `<p style='margin:0 0 8px'>The remaining balance of <strong>${fmt(oopAmt)}</strong> (${100 - financingPct}% of the total) is due out of pocket and shall be paid directly to New Direction Construction upon completion of the work.</p>`;
-      }
-      if (applicableMonthlyNum) {
-        body += `<p style='margin:0 0 8px'>The estimated monthly payment through Aqua Financing is approximately <strong>$${applicableMonthlyNum.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/month</strong>. This is an estimate only — the actual monthly payment will be determined based on the client's credit score, debt-to-income ratio, and the final terms approved by Aqua Financing.</p>`;
-      }
-      body += `<p style='margin:0'>The client acknowledges that financing is subject to credit approval. New Direction Construction shall have no liability in the event financing is not approved. In such event, the client remains responsible for the full contract amount by alternative means.</p>`;
+      // Agreed total line
+      body += `<div style='display:flex;justify-content:space-between;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid #e2e8f0'>`;
+      body += `<span style='font-weight:700'>Total Contract Price</span>`;
+      body += `<span style='font-weight:800;font-size:13px'>${fmt(chosenTotal)}</span>`;
       body += `</div>`;
 
-      // Summary table
-      body += `<div style='display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #f1f5f9;font-size:11px'><span style='color:#475569'>Financed through Aqua (${financingPct}%)</span><span style='font-weight:700;color:#0369a1'>${fmt(finAmt)}</span></div>`;
-      if (financingPct < 100) {
-        body += `<div style='display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #f1f5f9;font-size:11px'><span style='color:#475569'>Due out of pocket (${100 - financingPct}%)</span><span style='font-weight:700'>${fmt(oopAmt)}</span></div>`;
+      if (usingFinancing) {
+        // Financing statement
+        body += `<div style='background:#f0f9ff;border:1.5px solid #bae6fd;border-radius:8px;padding:12px 14px;margin-bottom:10px'>`;
+        body += `<div style='font-size:9.5px;font-weight:800;color:#0369a1;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px'>Aqua Financing Agreement</div>`;
+        body += `<p style='margin:0 0 8px'>The client agrees to finance <strong>${financingPct}%</strong> of the total contract price through <strong>Aqua Financing</strong>, in the amount of <strong>${fmt(finAmt)}</strong>.</p>`;
+        if (financingPct < 100) {
+          body += `<p style='margin:0 0 8px'>The remaining balance of <strong>${fmt(oopAmt)}</strong> (${100 - financingPct}% of the total) is due out of pocket and shall be paid directly to New Direction Construction upon completion of the work.</p>`;
+        }
+        if (applicableMonthlyNum) {
+          body += `<p style='margin:0 0 8px'>The estimated monthly payment through Aqua Financing is approximately <strong>$${applicableMonthlyNum.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/month</strong>. This is an estimate only — the actual monthly payment will be determined based on the client's credit score, debt-to-income ratio, and the final terms approved by Aqua Financing.</p>`;
+        }
+        body += `<p style='margin:0'>The client acknowledges that financing is subject to credit approval. New Direction Construction shall have no liability in the event financing is not approved. In such event, the client remains responsible for the full contract amount by alternative means.</p>`;
+        body += `</div>`;
+
+        // Summary table
+        body += `<div style='display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #f1f5f9;font-size:11px'><span style='color:#475569'>Financed through Aqua (${financingPct}%)</span><span style='font-weight:700;color:#0369a1'>${fmt(finAmt)}</span></div>`;
+        if (financingPct < 100) {
+          body += `<div style='display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #f1f5f9;font-size:11px'><span style='color:#475569'>Due out of pocket (${100 - financingPct}%)</span><span style='font-weight:700'>${fmt(oopAmt)}</span></div>`;
+        }
+
+      } else if (showDeposit && depositOption) {
+        // Deposit statement
+        body += `<div style='background:#f0f9ff;border:1.5px solid #bae6fd;border-radius:8px;padding:12px 14px;margin-bottom:10px'>`;
+        body += `<div style='font-size:9.5px;font-weight:800;color:#0369a1;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px'>Agreed Payment Schedule</div>`;
+        if (depositOption === "50") {
+          body += `<p style='margin:0 0 6px'>A deposit of <strong>${fmt(chosenTotal * 0.5)}</strong> (50% of the total contract price) is due at the time of signing this agreement.</p>`;
+          body += `<p style='margin:0'>The remaining balance of <strong>${fmt(chosenTotal * 0.5)}</strong> is due upon satisfactory completion of all work.</p>`;
+        } else if (depositOption === "33") {
+          body += `<p style='margin:0 0 6px'>Payment shall be made in three equal installments:</p>`;
+          body += `<p style='margin:0 0 4px'><strong>1st payment — ${fmt(chosenTotal * 0.33)}</strong> (33%) due at the time of signing.</p>`;
+          body += `<p style='margin:0 0 4px'><strong>2nd payment — ${fmt(chosenTotal * 0.33)}</strong> (33%) due upon delivery of materials and commencement of work.</p>`;
+          body += `<p style='margin:0'><strong>3rd payment — ${fmt(chosenTotal - chosenTotal * 0.33 * 2)}</strong> (remaining balance) due upon satisfactory completion of all work.</p>`;
+        } else if (customDepositText) {
+          body += `<p style='margin:0'>${customDepositText}</p>`;
+        }
+        body += `</div>`;
+
+      } else if (mode === "pdf") {
+        // No financing or deposit selected — full payment due on completion
+        body += `<div style='background:#f0f9ff;border:1.5px solid #bae6fd;border-radius:8px;padding:12px 14px'>`;
+        body += `<div style='font-size:9.5px;font-weight:800;color:#0369a1;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px'>Payment Terms</div>`;
+        body += `<p style='margin:0'>The full contract amount of <strong>${fmt(chosenTotal)}</strong> is due upon satisfactory completion of all work unless otherwise agreed in writing by both parties.</p>`;
+        body += `</div>`;
       }
 
-    } else if (depositOption) {
-      // Deposit statement
-      body += `<div style='background:#f0f9ff;border:1.5px solid #bae6fd;border-radius:8px;padding:12px 14px;margin-bottom:10px'>`;
-      body += `<div style='font-size:9.5px;font-weight:800;color:#0369a1;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px'>Agreed Payment Schedule</div>`;
-      if (depositOption === "50") {
-        body += `<p style='margin:0 0 6px'>A deposit of <strong>${fmt(chosenTotal * 0.5)}</strong> (50% of the total contract price) is due at the time of signing this agreement.</p>`;
-        body += `<p style='margin:0'>The remaining balance of <strong>${fmt(chosenTotal * 0.5)}</strong> is due upon satisfactory completion of all work.</p>`;
-      } else if (depositOption === "33") {
-        body += `<p style='margin:0 0 6px'>Payment shall be made in three equal installments:</p>`;
-        body += `<p style='margin:0 0 4px'><strong>1st payment — ${fmt(chosenTotal * 0.33)}</strong> (33%) due at the time of signing.</p>`;
-        body += `<p style='margin:0 0 4px'><strong>2nd payment — ${fmt(chosenTotal * 0.33)}</strong> (33%) due upon delivery of materials and commencement of work.</p>`;
-        body += `<p style='margin:0'><strong>3rd payment — ${fmt(chosenTotal - chosenTotal * 0.33 * 2)}</strong> (remaining balance) due upon satisfactory completion of all work.</p>`;
-      } else if (customDepositText) {
-        body += `<p style='margin:0'>${customDepositText}</p>`;
-      }
-      body += `</div>`;
-
-    } else {
-      // No financing or deposit selected — full payment due on completion
-      body += `<div style='background:#f0f9ff;border:1.5px solid #bae6fd;border-radius:8px;padding:12px 14px'>`;
-      body += `<div style='font-size:9.5px;font-weight:800;color:#0369a1;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px'>Payment Terms</div>`;
-      body += `<p style='margin:0'>The full contract amount of <strong>${fmt(chosenTotal)}</strong> is due upon satisfactory completion of all work unless otherwise agreed in writing by both parties.</p>`;
-      body += `</div>`;
+      body += `</div></div>`;
     }
+  }
 
-    body += `</div></div>`;
-
+  if (mode === "pdf") {
     if (state.notes) { body += `<div class='sec'><div class='lbl'>Notes</div><div style='font-size:11px;color:#334155;line-height:1.8;white-space:pre-wrap'>${state.notes}</div></div>`; }
 
     if (state.pricing && (state.pricing.daysToBegin || state.pricing.daysToComplete)) {
@@ -2224,9 +2229,10 @@ function PreviewStep({ state, setState, setStep, steps, selectedOption, setSelec
     return () => window.removeEventListener("message", handler);
   }, []);
 
-  const scopeHtml   = (() => { try { return buildProposalHTML(state, selectedOption, "scope");   } catch(e) { return "<html><body><p style='padding:20px;color:red'>Error: " + e.message + "</p></body></html>"; } })();
-  const previewHtml = (() => { try { return buildProposalHTML(state, selectedOption, "preview"); } catch(e) { return "<html><body><p style='padding:20px;color:red'>Error: " + e.message + "</p></body></html>"; } })();
-  const pdfHtml     = (() => { try { return buildProposalHTML(state, selectedOption, "pdf");     } catch(e) { return "<html><body><p style='padding:20px;color:red'>Error: " + e.message + "</p></body></html>"; } })();
+  const proposalExtras = { usingFinancing, financingPct, showDeposit, depositOption, customDepositText };
+  const scopeHtml   = (() => { try { return buildProposalHTML(state, selectedOption, "scope", proposalExtras);   } catch(e) { return "<html><body><p style='padding:20px;color:red'>Error: " + e.message + "</p></body></html>"; } })();
+  const previewHtml = (() => { try { return buildProposalHTML(state, selectedOption, "preview", proposalExtras); } catch(e) { return "<html><body><p style='padding:20px;color:red'>Error: " + e.message + "</p></body></html>"; } })();
+  const pdfHtml     = (() => { try { return buildProposalHTML(state, selectedOption, "pdf", proposalExtras);     } catch(e) { return "<html><body><p style='padding:20px;color:red'>Error: " + e.message + "</p></body></html>"; } })();
   const iframeHtml  = pricingRevealed ? previewHtml : scopeHtml;
 
   return (
@@ -2297,7 +2303,7 @@ function PreviewStep({ state, setState, setStep, steps, selectedOption, setSelec
 
             {/* Aqua Financing toggle */}
             <div style={{ background: "white", border: "1.5px solid #e2e8f0", borderRadius: 10, padding: 16, marginBottom: 12 }}>
-              <div onClick={() => { const next = !usingFinancing; setUsingFinancing(next); setState(s => ({ ...s, isFinancing: next })); }} style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
+              <div onClick={() => { const next = !usingFinancing; setUsingFinancing(next); if (next) { setShowDeposit(false); setDepositOption(null); } setState(s => ({ ...s, isFinancing: next })); }} style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
                 <div style={{ width: 20, height: 20, borderRadius: 4, border: "2px solid " + (usingFinancing ? "#0ea5e9" : "#cbd5e1"), background: usingFinancing ? "#0ea5e9" : "white", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                   {usingFinancing && <span style={{ color: "white", fontSize: 13, fontWeight: 800, lineHeight: 1 }}>✓</span>}
                 </div>
@@ -2334,7 +2340,7 @@ function PreviewStep({ state, setState, setStep, steps, selectedOption, setSelec
 
             {/* Deposit toggle */}
             <div style={{ background: "white", border: "1.5px solid #e2e8f0", borderRadius: 10, padding: 16, marginBottom: 12 }}>
-              <div onClick={() => setShowDeposit(d => !d)} style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
+              <div onClick={() => { const next = !showDeposit; setShowDeposit(next); if (next) { setUsingFinancing(false); setState(s => ({ ...s, isFinancing: false })); if (!depositOption) setDepositOption("33"); } else { setDepositOption(null); } }} style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
                 <div style={{ width: 20, height: 20, borderRadius: 4, border: "2px solid " + (showDeposit ? "#0ea5e9" : "#cbd5e1"), background: showDeposit ? "#0ea5e9" : "white", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                   {showDeposit && <span style={{ color: "white", fontSize: 13, fontWeight: 800, lineHeight: 1 }}>✓</span>}
                 </div>
@@ -2426,7 +2432,7 @@ function ContractStep({ state, selectedOption, setStep, steps, showDeposit, depo
   const endDraw = () => { setIsSigning(false); setHasSigned(true); setSigDataUrl(canvasRef.current.toDataURL("image/png")); };
   const clearSig = () => { canvasRef.current.getContext("2d").clearRect(0, 0, 600, 120); setHasSigned(false); setSigDataUrl(null); };
 
-  const contractPdfHtml = (() => { try { return buildProposalHTML(state, selectedOption, "pdf", { usingFinancing, financingPct, depositOption, customDepositText }); } catch(e) { return ""; } })();
+  const contractPdfHtml = (() => { try { return buildProposalHTML(state, selectedOption, "pdf", { usingFinancing, financingPct, showDeposit, depositOption: showDeposit ? depositOption : null, customDepositText }); } catch(e) { return ""; } })();
 
   return (
     <div style={S.stepWrap}>
