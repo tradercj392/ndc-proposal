@@ -113,7 +113,7 @@ const makeInitialState = () => ({
   customer: { name: "", address: "", email: "", phone: "", photo: null },
   services: [],
   isFinancing: false,
-  siding: { walls: [{ id: uid(), label: "Wall 1", location: "", sqft: "", pricePerSqFt: "", currentSiding: "", removalRequired: "", osbSheathing: "", hardieProduct: "", hardieSize: "", hardieTexture: "", photos: [], notes: "" }], pricePerSqFt: "", sidingType: "HardiePlank Lap Siding" },
+  siding: { nailType: "Hot-Dipped Galvanized Siding Nails", walls: [{ id: uid(), label: "Wall 1", location: "", sqft: "", pricePerSqFt: "", currentSiding: "", removalRequired: "", osbSheathing: "", hardieProduct: "", hardieSize: "", hardieTexture: "", photos: [], notes: "" }], pricePerSqFt: "", sidingType: "HardiePlank Lap Siding" },
   soffit: { items: [{ id: uid(), label: "Soffit Area 1", currentMaterial: "", newMaterial: "", linearFt: "", pricePerLnFt: "", notes: "" }] },
   fascia: { items: [{ id: uid(), label: "Fascia Area 1", currentMaterial: "", newMaterial: "", linearFt: "", pricePerLnFt: "", notes: "" }] },
   paint: { walls: [{ id: uid(), paintProduct: "", colorName: "", sqft: "", pricePerSqFt: "", notes: "" }], trim: [{ id: uid(), paintProduct: "", colorName: "", sqft: "", pricePerSqFt: "", notes: "" }], other: [{ id: uid(), paintProduct: "", colorName: "", sqft: "", pricePerSqFt: "", notes: "" }] },
@@ -126,6 +126,17 @@ const makeInitialState = () => ({
   notes: "",
   financing: { monthlyPayment: "", customPayment: "" },
   pricing: { sidingPerSqFt: "", sidingStandardMarkupPct: "", soffitPerLinFt: "", soffitStandardMarkupPct: "", fasciaPerLinFt: "", fasciaStandardMarkupPct: "", paintPerSqFt: "", paintStandardMarkupPct: "", windowPerUnit: "", windowStandardMarkupPct: "", miscMarkup: "", adminSavingsDiscount: "8.35", monthlyPayment: "", clearanceDays: "14", clearanceBeatPct: "10", standardFinancingAdd: "", daysToBegin: "", daysToComplete: "" },
+  exclusions: {
+    selected: [
+      "Structural framing, load-bearing repairs, or foundation work unless explicitly listed",
+      "Roofing, gutters, or downspouts unless explicitly listed",
+      "Interior drywall, interior painting, or interior trim unless explicitly listed",
+      "Electrical, plumbing, HVAC, or gas line relocation/modifications",
+      "Landscaping, sprinkler/irrigation repairs, or tree/stump removal",
+      "HOA approvals, covenant fees, or neighborhood architectural review delays",
+    ],
+    customItems: [""],
+  },
   priceRevealed: false,
   creditApp: makeCreditApp(),
 });
@@ -1260,6 +1271,22 @@ function SidingStep({ data, onChange, onSidingTypeChange }) {
     <div style={S.stepWrap}>
       <h2 style={S.stepTitle}>Siding Measurements</h2>
       <p style={S.stepSub}>Measure each wall and document materials. Pricing is entered separately.</p>
+      <div style={{ ...S.card, marginBottom: 16 }}>
+        <label style={{ fontSize: 11, color: "#64748b", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.5px", display: "block", marginBottom: 4 }}>
+          Fastener / Nail Type (Applies to Entire Siding Scope)
+        </label>
+        <select
+          style={{ ...S.input, fontSize: 13, padding: "8px 10px" }}
+          value={data.nailType || "Hot-Dipped Galvanized Siding Nails"}
+          onChange={(e) => onChange("nailType", e.target.value)}
+        >
+          <option value="Hot-Dipped Galvanized Siding Nails">Hot-Dipped Galvanized Siding Nails (Hardie Recommended)</option>
+          <option value="Stainless Steel Siding Nails (304)">Stainless Steel Siding Nails (304)</option>
+          <option value="Marine Grade Stainless Steel Nails (316)">Marine Grade Stainless Steel Nails (316 — Coastal / High Humidity)</option>
+          <option value="Electro-Galvanized Siding Nails">Electro-Galvanized Siding Nails</option>
+          <option value="Ribbed Wafer Head Screws">Ribbed Wafer Head Screws (Steel Framing)</option>
+        </select>
+      </div>
       {data.walls.map((wall) => (
         <div key={wall.id} style={S.card}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
@@ -1590,6 +1617,112 @@ function WindowsStep({ windows, onChange }) {
   );
 }
 
+const COMMON_EXCLUSIONS = [
+  "Structural framing, load-bearing repairs, or foundation work unless explicitly listed",
+  "Roofing, gutters, or downspouts unless explicitly listed",
+  "Interior drywall, interior painting, or interior trim unless explicitly listed",
+  "Electrical, plumbing, HVAC, or gas line relocation/modifications",
+  "Landscaping, sprinkler/irrigation repairs, or tree/stump removal",
+  "HOA approvals, covenant fees, or neighborhood architectural review delays",
+  "Termite/pest treatment or mold/asbestos/lead remediation",
+  "Concealed rot, water damage, or hidden code violations behind existing surfaces until uncovered",
+];
+
+function ExclusionsStep({ data, onChange }) {
+  const safeData = data || {};
+  const selected = safeData.selected || [];
+  const customItems = safeData.customItems && safeData.customItems.length > 0 ? safeData.customItems : [""];
+
+  const togglePreset = (item) => {
+    const next = selected.includes(item)
+      ? selected.filter((x) => x !== item)
+      : [...selected, item];
+    onChange({ ...safeData, selected: next });
+  };
+
+  const updateCustom = (idx, val) => {
+    const next = customItems.map((c, i) => (i === idx ? val : c));
+    onChange({ ...safeData, customItems: next });
+  };
+
+  const addCustom = () => onChange({ ...safeData, customItems: [...customItems, ""] });
+  const removeCustom = (idx) => {
+    const filtered = customItems.filter((_, i) => i !== idx);
+    onChange({ ...safeData, customItems: filtered.length ? filtered : [""] });
+  };
+
+  return (
+    <div style={S.stepWrap}>
+      <h2 style={S.stepTitle}>Work Not Included (Exclusions)</h2>
+      <p style={S.stepSub}>
+        Select standard exclusions and add any job-specific items not covered under this proposal.
+      </p>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 20 }}>
+        {COMMON_EXCLUSIONS.map((item) => {
+          const active = selected.includes(item);
+          return (
+            <div
+              key={item}
+              onClick={() => togglePreset(item)}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 12,
+                background: active ? "#fff7ed" : "white",
+                border: "1.5px solid " + (active ? "#f97316" : "#e2e8f0"),
+                borderRadius: 10,
+                padding: "11px 14px",
+                cursor: "pointer",
+              }}
+            >
+              <div
+                style={{
+                  width: 20,
+                  height: 20,
+                  borderRadius: 5,
+                  border: "2px solid " + (active ? "#f97316" : "#cbd5e1"),
+                  background: active ? "#f97316" : "white",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                  color: "white",
+                  fontSize: 12,
+                  fontWeight: 800,
+                }}
+              >
+                {active ? "✓" : ""}
+              </div>
+              <span style={{ fontSize: 13, color: "#0f172a", lineHeight: 1.4 }}>{item}</span>
+            </div>
+          );
+        })}
+      </div>
+
+      <div style={S.card}>
+        <div style={{ fontSize: 12, fontWeight: 800, color: "#0f172a", marginBottom: 10, textTransform: "uppercase", letterSpacing: "0.5px" }}>
+          Custom Exclusions
+        </div>
+        {customItems.map((val, idx) => (
+          <div key={idx} style={{ display: "flex", gap: 8, marginBottom: 8, alignItems: "center" }}>
+            <input
+              style={{ ...S.input, fontSize: 13, flex: 1 }}
+              value={val}
+              onChange={(e) => updateCustom(idx, e.target.value)}
+              placeholder="e.g. Decking boards, satellite dish remounting..."
+            />
+            {customItems.length > 1 && (
+              <button style={S.removeBtn} onClick={() => removeCustom(idx)}>×</button>
+            )}
+          </div>
+        ))}
+        <button style={S.addBtn} onClick={addCustom}>+ Add Custom Exclusion</button>
+      </div>
+    </div>
+  );
+}
+
 function MiscStep({ data, onChange }) {
   const add = () => { const last = data.items[data.items.length - 1]; onChange({ ...data, items: [...data.items, { ...last, id: uid(), description: "", qty: "", unitPrice: "", notes: "" }] }); };
   const remove = (id) => onChange({ ...data, items: data.items.filter((i) => i.id !== id) });
@@ -1669,7 +1802,8 @@ function buildProposalHTML(state, selectedOption, mode, extras) {
   const safe = {
     ...state,
     services: state.services || [],
-    siding:   { walls: [], sidingType: "", ...(state.siding || {}) },
+    siding:   { walls: [], sidingType: "", nailType: "Hot-Dipped Galvanized Siding Nails", ...(state.siding || {}) },
+    exclusions: { selected: [], customItems: [], ...(state.exclusions || {}) },
     soffit:   { items: [], ...(state.soffit || {}) },
     fascia:   { items: [], ...(state.fascia || {}) },
     paint:    { walls: [], trim: [], other: [], combinedSqft: "", ...(state.paint || {}) },
@@ -1743,7 +1877,7 @@ function buildProposalHTML(state, selectedOption, mode, extras) {
     ].filter(Boolean), detail: [...state.siding.walls.map(w => {
       const prodName = prodNameMap[w.hardieProduct] || "Siding";
       return (w.location || w.label) + ": " + prodName + (w.sqft ? " — " + w.sqft + " sq ft" : "") + (w.notes ? " (" + w.notes + ")" : "");
-    }), "Total: " + state.siding.walls.reduce((a, w) => a + parseFloat(w.sqft || 0), 0).toFixed(0) + " sq ft"] },
+    }), "Fasteners: " + (state.siding.nailType || "Hot-Dipped Galvanized Siding Nails"), "Total: " + state.siding.walls.reduce((a, w) => a + parseFloat(w.sqft || 0), 0).toFixed(0) + " sq ft"] },
     soffit: { label: "Soffit Installation", bullets: ["Remove deteriorated soffit panels", "Install new vented soffit panels", "Install J-channel and F-channel", "Final inspection"], detail: state.soffit.items.map(i => (i.label || "Area") + ": " + (i.newMaterial || "Material TBD") + (i.linearFt ? " — " + i.linearFt + " linear ft" : "") + (i.notes ? " — " + i.notes : "")) },
     fascia: { label: "Fascia Installation", bullets: ["Remove deteriorated fascia boards", "Install new fascia material", "Caulk all joints and end caps"], detail: state.fascia.items.map(i => (i.label || "Area") + ": " + (i.newMaterial || "Material TBD") + (i.linearFt ? " — " + i.linearFt + " linear ft" : "") + (i.notes ? " — " + i.notes : "")) },
     paint: { label: "Exterior Paint" + (state.paint.paintScope ? " — " + state.paint.paintScope : ""), bullets: ["Pressure wash all exterior surfaces", "Fill all cracks and gaps with elastomeric caulk", "Apply paint using four-directional spray method", "Hand-paint all trim and detail areas", "Final walk-through to confirm coverage"].filter(Boolean), detail: [
@@ -1839,12 +1973,14 @@ function buildProposalHTML(state, selectedOption, mode, extras) {
         mats.push(["Metal Drip Cap / Head Flashing", "Measure on site", "Above all windows and doors"]);
         mats.push(["Step Flashing", "Measure on site", "All roof-wall intersections"]);
         mats.push(["Metal Starter Strip", "Measure on site", "Base of each wall"]);
-        // Fasteners — Hardie vs generic
-        if (hasHardieProd) {
-          mats.push(["Hot-Dipped Galvanized Nails 6d/8d", Math.ceil(totalSqFt / 100) + " lb(s)", "Corrosion-resistant — per Hardie fastener spec"]);
-        } else {
-          mats.push(["Corrosion-Resistant Fasteners", Math.ceil(totalSqFt / 100) + " lb(s)", "Per manufacturer specification"]);
-        }
+        // Fasteners — based on SidingStep global dropdown
+        const selectedNail = state.siding.nailType || "Hot-Dipped Galvanized Siding Nails";
+        const isScrew = selectedNail.toLowerCase().includes("screw");
+        mats.push([
+          selectedNail,
+          isScrew ? Math.ceil(totalSqFt / 100) + " box(es)" : Math.ceil(totalSqFt / 100) + " lb(s)",
+          hasHardieProd ? "Corrosion-resistant — per Hardie fastener spec" : "Per manufacturer specification"
+        ]);
         mats.push(["Paintable Elastomeric Caulk", Math.ceil(totalSqFt / 150) + " tube(s)", "All trim joints, penetrations, transitions"]);
         mats.push(["Exterior Primer", Math.ceil(totalSqFt / 350) + " gal", "Applied to all cut ends and bare surfaces"]);
         mats.push(["Exterior Paint", Math.ceil(totalSqFt / 350) * 2 + " gal", "Four-directional spray method"]);
@@ -1911,6 +2047,21 @@ function buildProposalHTML(state, selectedOption, mode, extras) {
 
     body += `</div>`;
   });
+
+  const activeExclusions = [
+    ...((state.exclusions && state.exclusions.selected) || []),
+    ...((state.exclusions && state.exclusions.customItems) || []).map(x => (x || "").trim()).filter(Boolean),
+  ];
+  if (activeExclusions.length > 0) {
+    body += `<div class='sec'><div class='lbl' style='color:#c2410c'>Work Not Included (Exclusions)</div>`;
+    body += `<div style='background:#fff7ed;border:1px solid #fed7aa;border-radius:6px;overflow:hidden'>`;
+    activeExclusions.forEach((ex, i) => {
+      body += `<div style='padding:7px 12px;font-size:11px;color:#334155;line-height:1.6;background:${i % 2 === 0 ? "#fffaf5" : "white"};border-bottom:1px solid #ffedd5'><span style='color:#ea580c;font-weight:800;margin-right:6px'>✕</span>${ex}</div>`;
+    });
+    body += `</div>`;
+    body += `<p class='note'>* Any items listed above or not expressly specified in the Scope of Work are excluded from this contract and require a separate written Change Order signed by both parties.</p>`;
+    body += `</div>`;
+  }
 
   if (mode === "scope") {
     body += `<div style='text-align:center;padding:32px 24px 40px'><div style='font-size:13px;color:#64748b;margin-bottom:20px;line-height:1.6'>We've reviewed everything that goes into this project together.<br>Ready to go over the investment?</div><button onclick="window.parent.postMessage({type:'revealPricing'},'*')" style='background:linear-gradient(135deg,#0ea5e9,#0369a1);color:white;border:none;border-radius:14px;padding:18px 48px;font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 8px 28px rgba(14,165,233,0.35);letter-spacing:-0.3px;width:100%;max-width:400px'>Yes, Let\'s Review the Pricing</button><div style='font-size:11px;color:#94a3b8;margin-top:14px'>Pricing is based on the full scope of work we just reviewed</div></div>`;
@@ -2088,6 +2239,7 @@ function PreviewStep({ state, setState, setStep, steps, selectedOption, setSelec
           {state.services.includes("siding")   && <button onClick={() => setStep(steps.findIndex(s => s.key === "siding"))}   style={{ background: "white", border: "1.5px solid #e2e8f0", borderRadius: 20, padding: "5px 12px", fontSize: 11, fontWeight: 600, color: "#475569", cursor: "pointer" }}>Edit Siding</button>}
           {state.services.includes("paint")    && <button onClick={() => setStep(steps.findIndex(s => s.key === "paint"))}    style={{ background: "white", border: "1.5px solid #e2e8f0", borderRadius: 20, padding: "5px 12px", fontSize: 11, fontWeight: 600, color: "#475569", cursor: "pointer" }}>Edit Paint</button>}
           {state.services.includes("windows")  && <button onClick={() => setStep(steps.findIndex(s => s.key === "windows"))}  style={{ background: "white", border: "1.5px solid #e2e8f0", borderRadius: 20, padding: "5px 12px", fontSize: 11, fontWeight: 600, color: "#475569", cursor: "pointer" }}>Edit Windows</button>}
+          <button onClick={() => setStep(steps.findIndex(s => s.key === "exclusions"))} style={{ background: "#fff7ed", border: "1.5px solid #fed7aa", borderRadius: 20, padding: "5px 12px", fontSize: 11, fontWeight: 600, color: "#c2410c", cursor: "pointer" }}>Edit Exclusions</button>
           <button onClick={() => setStep(0)} style={{ background: "#fef2f2", border: "1.5px solid #fecaca", borderRadius: 20, padding: "5px 12px", fontSize: 11, fontWeight: 600, color: "#dc2626", cursor: "pointer" }}>Edit Services</button>
         </div>
       </div>
@@ -2282,7 +2434,7 @@ function ContractStep({ state, selectedOption, setStep, steps, showDeposit, depo
       <p style={S.stepSub}>Review the full contract with your client, then collect their signature below.</p>
 
       <div style={{ marginBottom: 16, border: "1.5px solid #e2e8f0", borderRadius: 10, overflow: "hidden" }}>
-        <div style={{ padding: "10px 16px", background: "#0f172a", color: "white", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.8px" }}>Full Contract — Scope, Materials &amp; Terms</div>
+        <div style={{ padding: "10px 16px", background: "#0f172a", color: "white", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.8px" }}>Full Contract — Scope, Exclusions, Materials &amp; Terms</div>
         <iframe srcDoc={contractPdfHtml} style={{ width: "100%", height: 700, border: "none", display: "block" }} title="Contract" />
       </div>
 
@@ -2360,7 +2512,8 @@ function buildSteps(services, isFinancing) {
   if (services.includes("paint"))   steps.push({ key: "paint",    label: "Paint"    });
   if (services.includes("windows")) steps.push({ key: "windows",  label: "Windows"  });
   if (services.includes("misc"))    steps.push({ key: "misc",     label: "Misc"     });
-  steps.push({ key: "preview",   label: "Preview"  });
+  steps.push({ key: "exclusions", label: "Exclusions" });
+  steps.push({ key: "preview",    label: "Preview"    });
   steps.push({ key: "contract",  label: "Contract" });
   if (isFinancing) steps.push({ key: "creditapp", label: "Credit App", emoji: "💳" });
   return steps;
@@ -2400,6 +2553,7 @@ function App() {
         fascia:    { ...defaults.fascia,    ...(parsed.fascia    || {}), items: Array.isArray(parsed.fascia && parsed.fascia.items) ? parsed.fascia.items : defaults.fascia.items },
         paint:     { ...defaults.paint,     ...(parsed.paint     || {}), walls: Array.isArray(parsed.paint && parsed.paint.walls) ? parsed.paint.walls : defaults.paint.walls, trim: Array.isArray(parsed.paint && parsed.paint.trim) ? parsed.paint.trim : defaults.paint.trim },
         misc:      { ...defaults.misc,      ...(parsed.misc      || {}), items: Array.isArray(parsed.misc && parsed.misc.items) ? parsed.misc.items : defaults.misc.items },
+        exclusions:{ ...defaults.exclusions,...(parsed.exclusions|| {}), selected: Array.isArray(parsed.exclusions && parsed.exclusions.selected) ? parsed.exclusions.selected : defaults.exclusions.selected, customItems: Array.isArray(parsed.exclusions && parsed.exclusions.customItems) ? parsed.exclusions.customItems : defaults.exclusions.customItems },
         creditApp: { ...defaults.creditApp, ...(parsed.creditApp || {}) },
       };
     } catch { return makeInitialState(); }
@@ -2467,6 +2621,8 @@ function App() {
       financing: { ...d.financing, ...(s.financing || {}) },
       company:   { ...d.company,   ...(s.company   || {}) },
       customer:  { ...d.customer,  ...(s.customer  || {}) },
+      siding:    { ...d.siding,    ...(s.siding    || {}) },
+      exclusions:{ ...d.exclusions,...(s.exclusions|| {}) },
       creditApp: { ...d.creditApp, ...(s.creditApp || {}) },
       savedId: snap.id || s.savedId,
     };
@@ -2627,6 +2783,7 @@ function App() {
         {currentKey === "paint"     && <PaintStep data={state.paint} onChange={(v) => setState((s) => ({ ...s, paint: v }))} />}
         {currentKey === "windows"   && <WindowsStep windows={state.windows} onChange={(v) => setState((s) => ({ ...s, windows: v }))} />}
         {currentKey === "misc"      && <MiscStep data={state.misc} onChange={(v) => setState((s) => ({ ...s, misc: v }))} />}
+        {currentKey === "exclusions"&& <ExclusionsStep data={state.exclusions} onChange={(v) => setState((s) => ({ ...s, exclusions: v }))} />}
         {currentKey === "preview"   && <PreviewStep state={state} setState={setState} setStep={setStep} steps={steps} selectedOption={selectedOption} setSelectedOption={setSelectedOption} selectedPayment={selectedPayment} setSelectedPayment={setSelectedPayment} showDeposit={showDeposit} setShowDeposit={setShowDeposit} depositOption={depositOption} setDepositOption={setDepositOption} customDepositText={customDepositText} setCustomDepositText={setCustomDepositText} usingFinancing={usingFinancing} setUsingFinancing={setUsingFinancing} financingPct={financingPct} setFinancingPct={setFinancingPct} />}
         {currentKey === "contract"  && <ContractStep state={state} selectedOption={selectedOption} setStep={setStep} steps={steps} showDeposit={showDeposit} depositOption={depositOption} customDepositText={customDepositText} usingFinancing={usingFinancing} financingPct={financingPct} />}
         {currentKey === "creditapp" && <CreditAppStep data={state.creditApp} onChange={(v) => setState(s => ({ ...s, creditApp: v }))} projectTotal={projectTotal} />}
